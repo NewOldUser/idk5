@@ -1,0 +1,191 @@
+local HttpService        = game:GetService("HttpService")
+local Workspace          = game:GetService("Workspace")
+local Players            = game:GetService("Players")
+local MarketplaceService = game:GetService("MarketplaceService")
+local TeleportService    = game:GetService("TeleportService")
+
+local allowedPlaceId = 109983668079237
+if game.PlaceId ~= allowedPlaceId then return end
+
+local webhookUrls = {
+    "https://l.webhook.party/hook/%2FsOLgs1SYTd%2F%2B8GCvIIPUjdrv3YqQCnWYLMQUuwxaNO6v3wOs19LhPMzncu9l1IlGn%2B0BbrKkxOm%2BX8sVhfLw%2FC5XaQ8KTnbnAqgwkiYqj%2Fc%2BN%2FE%2FFbFcS1MS5KJNKIWdXunUL7V9Ne1nNHCpCswt6YMvqvqF9ydDxb%2BBBC07g4I9YYQi%2FBVw1PQQ30T4WdtUxnjghKmEjtDREbjru3YSI4bf92gmIpr9Gw04sI7iC6%2FDmV8NsKFbYGgXL2VaH1dtyPYUwulND9%2BIky0Npg87EIw%2BBhRVTJo2zqAnQ7XfOAxZv170x%2FZzJORDOU7cXHwKgwLhGDQ39TniMFAp43SQUjSEmgGVcTVAx1PcBgugJ38Ig740wm79S%2Fjx8ansrBziHgkI6XP8DNgCM2T/rc4kdz7RwRyZ2Dae"
+
+local extraWebhookUrl = ""
+local midWebhookUrl   = ""
+
+local brainrotGods = {
+    ["dragon cannelloni"] = true,
+    ["garama and madundung"] = true,
+    ["nuclearo dinossauro"] = true,
+    ["los combinasionas"] = true,
+    ["la grande combinasion"] = true,
+    ["chicleteira bicicleteira"] = true,
+    ["secret lucky block"] = true,
+    ["pot hotspot"] = true,
+    ["graipuss medussi"] = true,
+    ["las vaquitas saturnitas"] = true,
+    ["las tralaleritas"] = true,
+    ["los tralaleritos"] = true,
+    ["agarrini la palini"] = true,
+    ["torrtuginni dragonfrutini"] = true,
+    ["chimpanzini spiderini"] = true,
+    ["sammyini spidreini"] = true,
+    ["la vacca saturno saturnita"] = true,
+}
+
+local specialForThirdWebhook = {
+    ["dragon cannelloni"] = true,
+    ["garama and madundung"] = true,
+    ["nuclearo dinossauro"] = true,
+    ["los combinasionas"] = true,
+    ["la grande combinasion"] = true,
+    ["chicleteira bicicleteira"] = true,
+    ["secret lucky block"] = true,
+    ["pot hotspot"] = true,
+    ["graipuss medussi"] = true,
+}
+
+local colorGold     = Color3.fromRGB(237, 178, 0)
+local colorDiamond  = Color3.fromRGB(37, 196, 254)
+local colorCandy    = Color3.fromRGB(255, 70, 246)
+local COLOR_EPSILON = 0.02
+
+local notified        = {}
+local lastSentMessage = ""
+local playerJoinTimes = {}
+
+Players.PlayerAdded:Connect(function(player) playerJoinTimes[player.UserId] = tick() end)
+Players.PlayerRemoving:Connect(function(player) playerJoinTimes[player.UserId] = nil end)
+
+local function isPrivateServer()
+    if game.PrivateServerId ~= "" or (game.PrivateServerOwnerId and game.PrivateServerOwnerId ~= 0) or (game.VIPServerOwnerId and game.VIPServerOwnerId ~= 0) then return true end
+    local pl = Players:GetPlayers()
+    if #pl == 1 then
+        local s, r = pcall(function() return TeleportService:GetPlayerPlaceInstanceAsync(pl[1].UserId) end)
+        if not s or not r or r.InstanceId ~= game.JobId then return true end
+    end
+    return false
+end
+
+local function getLeaderstatPlayerCount()
+    local c = 0
+    for _, p in ipairs(Players:GetPlayers()) do
+        if p:FindFirstChild("leaderstats") then c += 1 end
+    end
+    return c
+end
+
+local function colorsAreClose(a, b)
+    return math.abs(a.R - b.R) < COLOR_EPSILON and math.abs(a.G - b.G) < COLOR_EPSILON and math.abs(a.B - b.B) < COLOR_EPSILON
+end
+
+local function matchesMoneyPattern(t)
+    return t and t:find("%$") and t:find("/") and t:find("s") and t:find("%d")
+end
+
+local function findNearbyMoneyText(pos, r)
+    for _, g in ipairs(Workspace:GetDescendants()) do
+        if g:IsA("TextLabel") and matchesMoneyPattern(g.Text) then
+            local b = g:FindFirstAncestorWhichIsA("BasePart")
+            if b and (b.Position - pos).Magnitude <= r then return g.Text end
+        end
+    end
+end
+
+local function getPrimaryPart(m)
+    if m.PrimaryPart then return m.PrimaryPart end
+    for _, p in ipairs(m:GetDescendants()) do
+        if p:IsA("BasePart") then return p end
+    end
+end
+
+local function isRainbowMutating(m)
+    for _, c in ipairs(m:GetChildren()) do
+        if c:IsA("MeshPart") and c.Name:sub(1,5) == "Cube." then
+            local l = c:GetAttribute("LastBrickColor")
+            local cu = c.BrickColor.Color
+            if l and (Vector3.new(l.R, l.G, l.B) - Vector3.new(cu.R, cu.G, cu.B)).Magnitude > 0.01 then
+                return true
+            end
+            c:SetAttribute("LastBrickColor", cu)
+        end
+    end
+end
+
+local function sendNotification(modelName, mutation, moneyText)
+    if isPrivateServer() then return end
+    local playerCount = getLeaderstatPlayerCount()
+    if playerCount < 6 or playerCount > 7 or playerCount == 5 then return end
+
+    local placeId  = tostring(game.PlaceId)
+    local jobId    = game.JobId
+    local joinLink = string.format("https://chillihub1.github.io/chillihub-joiner/?placeId=%s&gameInstanceId=%s", placeId, jobId)
+    local teleportCode = string.format("game:GetService('TeleportService'):TeleportToPlaceInstance(%s, '%s', game.Players.LocalPlayer)", placeId, jobId)
+    local gameName = "Unknown"
+    pcall(function() gameName = MarketplaceService:GetProductInfo(game.PlaceId).Name end)
+
+    local msg = string.format([[
+---- %s
+
+---- Secret Is Found ✅ ----
+
+--- 📢 Game: %s
+--- 💡 Model Name: "%s"
+--- 🎨 Mutation: %s
+--- 💸 Money/s: %s
+--- 👥 Player Count: %d/8
+  
+%s
+]], joinLink, gameName, modelName, mutation, moneyText or "N/A", playerCount, teleportCode)
+
+    if msg == lastSentMessage then return end
+    lastSentMessage = msg
+
+    local data    = HttpService:JSONEncode({ content = msg })
+    local headers = { ["Content-Type"] = "application/json" }
+    local req     = (syn and syn.request) or (http and http.request) or request or http_request
+    if not req then return end
+
+    for _, url in ipairs(webhookUrls) do
+        pcall(function() req({ Url = url, Method = "POST", Headers = headers, Body = data }) end)
+    end
+
+    local lowerModel = modelName:lower()
+    if specialForThirdWebhook[lowerModel] then
+        pcall(function() req({ Url = midWebhookUrl,   Method = "POST", Headers = headers, Body = data }) end)
+        pcall(function() req({ Url = extraWebhookUrl, Method = "POST", Headers = headers, Body = data }) end)
+    end
+end
+
+local function checkBrainrots()
+    for _, m in ipairs(Workspace:GetChildren()) do
+        if m:IsA("Model") then
+            local lowerName = m.Name:lower()
+            if brainrotGods[lowerName] then
+                local root = getPrimaryPart(m)
+                if root then
+                    local id = m:GetDebugId()
+                    if not notified[id] then
+                        local col = root.Color
+                        local mut = "🕳️"
+                        if colorsAreClose(col, colorGold) then mut = "🌕 Gold"
+                        elseif colorsAreClose(col, colorDiamond) then mut = "💎 Diamond"
+                        elseif colorsAreClose(col, colorCandy) then mut = "🍬 Candy"
+                        elseif isRainbowMutating(m) then mut = "🌈 Rainbow" end
+
+                        local money = findNearbyMoneyText(root.Position + Vector3.new(0, 3, 0), 6.5) or "N/A"
+                        sendNotification(m.Name, mut, money)
+                        notified[id] = true
+                    end
+                end
+            end
+        end
+    end
+end
+
+task.spawn(function()
+    while true do
+        pcall(checkBrainrots)
+        task.wait(0.2)
+    end
+end)
